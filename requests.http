@@ -1,0 +1,67 @@
+@host = http://localhost:3000
+
+### 1. Створити виробника
+# @name manufacturer
+POST {{host}}/manufacturers
+Content-Type: application/json
+
+{ "name": "Фармак", "country": "Україна" }
+
+### 2. Створити ліки (нова речовина зберігається каскадом)
+# @name medicine
+POST {{host}}/medicines
+Content-Type: application/json
+
+{
+  "title": "Парацетамол 500",
+  "price": 85,
+  "dosageMg": 500,
+  "expirationDate": "2028-05-01",
+  "manufacturerId": "{{manufacturer.response.body.id}}",
+  "substances": ["Paracetamol"],
+  "storageCondition": { "temperatureRange": "15-25 °C", "requiresRefrigeration": false }
+}
+
+### 3. Ліки за ID із зв'язками (relations)
+GET {{host}}/medicines/{{medicine.response.body.id}}
+
+### 4. Фільтр за діючою речовиною (QueryBuilder)
+GET {{host}}/medicines?substance=Paracetamol
+
+### 5. Повний агрегат (1:M + M:N + 1:1)
+GET {{host}}/medicines/{{medicine.response.body.id}}/aggregate
+
+### 6. Транзакційне створення (успіх)
+POST {{host}}/medicines/transactional
+Content-Type: application/json
+
+{
+  "title": "Інсулін",
+  "price": 420,
+  "dosageMg": 100,
+  "isPrescriptionRequired": true,
+  "expirationDate": "2027-03-01",
+  "manufacturerId": "{{manufacturer.response.body.id}}",
+  "substances": ["Insulin"],
+  "storageCondition": { "temperatureRange": "2-8 °C", "requiresRefrigeration": true }
+}
+
+### 7. Транзакція з помилкою -> 400, нічого не записано (rollback)
+POST {{host}}/medicines/transactional
+Content-Type: application/json
+
+{
+  "title": "Тестовий препарат",
+  "price": -100,
+  "dosageMg": 10,
+  "expirationDate": "2028-01-01",
+  "manufacturerId": "{{manufacturer.response.body.id}}",
+  "substances": ["NewTestSubstance"],
+  "storageCondition": { "temperatureRange": "15-25 °C" }
+}
+
+### 8. Перевірка: «Тестовий препарат» відсутній у списку
+GET {{host}}/medicines
+
+### 9. Каскадне видалення виробника (ліки та умови зберігання теж видаляються)
+DELETE {{host}}/manufacturers/{{manufacturer.response.body.id}}
